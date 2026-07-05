@@ -23,13 +23,16 @@ Ripple aims to be the free, small-team version of that combination.
 
 ## Status
 
-Early / pre-alpha. See `CLAUDE.md` for architecture, scope, and build order.
+Early / pre-alpha. Layer 1 (static import-graph analysis) works end to end.
+See `CLAUDE.md` for architecture, scope, and build order.
 
-## Install (once Layer 1 is implemented)
+## Install
 
 ```bash
 pip install -e ".[dev]"
-ripple analyze --base main
+ripple analyze --base main          # human-readable report
+ripple analyze --base main --json   # machine-readable, for CI
+ripple analyze --base main --verbose  # show the full import chain per test
 ```
 
 ## Development
