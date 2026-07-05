@@ -15,6 +15,8 @@ from ripple.pygraph import build_dependency_graph, find_impacted, is_test_file
 
 @dataclass
 class TestImpact:
+    __test__ = False  # not a pytest test class despite the name
+
     test_file: str
     changed_file: str
     chain: list[str]

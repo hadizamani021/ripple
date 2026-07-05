@@ -23,8 +23,8 @@ Ripple aims to be the free, small-team version of that combination.
 
 ## Status
 
-Early / pre-alpha. Layer 1 (static import-graph analysis) and Layer 3
-(flaky-aware scheduling) work end to end.
+Early / pre-alpha. Layers 1, 3, and 4 (static import-graph analysis,
+flaky-aware scheduling, and CI integration) work end to end.
 
 ## Install
 
@@ -40,7 +40,15 @@ ripple analyze --base main --verbose  # show the full import chain per test
 ripple run tests/                     # records history, reruns new/flaky tests
 ripple run tests/ --expensive tests/test_slow.py --defer-expensive
 ripple history                        # local flaky-test summary
+
+# Layer 4 -- combine both: run only what's impacted, write a PR comment
+ripple run --impacted --base main --comment-file comment.md
 ```
+
+The GitHub Action in `.github/workflows/ripple.yml` wires this into PRs:
+runs only impacted tests (falling back to the full suite if a change isn't
+explainable by the static graph), and posts one PR comment that it updates
+in place on every push instead of piling up duplicates.
 
 ## Development
 
@@ -49,7 +57,7 @@ This project is built in layers:
 1. Static dependency graph (no AI) -- done
 2. LLM semantic fallback for non-import relationships
 3. Flaky-aware test scheduling -- done
-4. GitHub Action + PR comment explainability
+4. GitHub Action + PR comment explainability -- done
 
 ## License
 

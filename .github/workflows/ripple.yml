@@ -1,12 +1,18 @@
 name: Ripple Test Impact Analysis
 
-# Skeleton workflow — wire this up once `ripple analyze` (Layer 1) is real.
-# Goal (Layer 4): run only impacted tests on PRs, then post a comment
-# explaining what ran, what was skipped, and why.
+# Runs only the tests Ripple's static analysis says are impacted by a PR
+# (falling back to the full suite if some changed files aren't explained),
+# with flaky-aware rerun scheduling, and posts one PR comment explaining
+# what ran, what was skipped, and why -- updated in place on every push
+# instead of piling up duplicate comments.
 
 on:
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
 
 jobs:
   ripple:
@@ -14,17 +20,56 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # full history needed for git diff against base
+          fetch-depth: 0 # full history needed for git diff against base
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
+      - name: Restore test history
+        uses: actions/cache@v4
+        with:
+          path: .ripple
+          # Keyed on repo only (not commit SHA) so history accumulates
+          # across runs instead of starting cold every time. actions/cache
+          # isn't atomic, so two PRs' runs racing on this key could clobber
+          # each other's newly-appended rows -- acceptable for now given how
+          # small and append-only this data is; not a solved problem.
+          key: ripple-history-${{ github.repository }}
+          restore-keys: |
+            ripple-history-${{ github.repository }}
+
       - name: Install Ripple
         run: pip install -e .
 
-      - name: Analyze impacted tests
-        run: ripple analyze --base "${{ github.event.pull_request.base.ref }}"
-        # TODO: capture output, run only the impacted tests with pytest,
-        # then post a PR comment summarizing what ran/skipped/flagged,
-        # per the Layer 4 explainability requirements.
+      - name: Run impacted tests
+        id: ripple_run
+        continue-on-error: true
+        run: |
+          ripple run \
+            --impacted \
+            --base "origin/${{ github.event.pull_request.base.ref }}" \
+            --defer-expensive \
+            --comment-file comment.md
+
+      - name: Post or update PR comment
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MARKER="<!-- ripple-report -->"
+          REPO="${{ github.repository }}"
+          PR_NUMBER="${{ github.event.pull_request.number }}"
+
+          existing_id=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$MARKER\")) | .id" | tail -n1)
+
+          if [ -n "$existing_id" ]; then
+            gh api "repos/$REPO/issues/comments/$existing_id" -X PATCH -f body=@comment.md
+          else
+            gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file comment.md
+          fi
+
+      - name: Fail the job if Ripple found a real test failure
+        if: steps.ripple_run.outcome == 'failure'
+        run: exit 1

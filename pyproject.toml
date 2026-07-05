@@ -22,11 +22,12 @@ classifiers = [
 ]
 dependencies = [
     "click>=8.1",
+    "pytest>=8.0",
 ]
 
 [project.optional-dependencies]
 semantic = ["anthropic>=0.40"]
-dev = ["pytest>=8.0", "pytest-cov"]
+dev = ["pytest-cov"]
 
 [project.scripts]
 ripple = "ripple.cli:main"

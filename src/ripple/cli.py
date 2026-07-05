@@ -16,6 +16,7 @@ from ripple.analyze import run_analysis
 from ripple.diff import get_head_sha
 from ripple.errors import RippleError
 from ripple.history import HistoryStore
+from ripple.report import build_comment
 from ripple.testrun import execute
 
 
@@ -110,6 +111,8 @@ def _default_history_path(repo_root: Path, history_path: str | None) -> Path:
 @click.option("--include-expensive", is_flag=True, help="Force-run expensive tests even if they'd be deferred (use for nightly runs).")
 @click.option("--base", default="main", help="Base branch for the risk check used by --defer-expensive.")
 @click.option("--low-risk-max-impacted", default=5, show_default=True, help="Max impacted tests (per `ripple analyze`) still considered low risk.")
+@click.option("--impacted", "use_impacted", is_flag=True, help="Only run tests `ripple analyze` says are impacted (falls back to a full run if some changes are unexplained).")
+@click.option("--comment-file", "comment_file", default=None, type=click.Path(dir_okay=False), help="Write a markdown PR-comment report to this path.")
 @click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
 def run(
     pytest_args: tuple[str, ...],
@@ -122,6 +125,8 @@ def run(
     include_expensive: bool,
     base: str,
     low_risk_max_impacted: int,
+    use_impacted: bool,
+    comment_file: str | None,
     as_json: bool,
 ):
     """Run tests, recording history and auto-rerunning new/flaky tests before trusting them to gate."""
@@ -147,16 +152,39 @@ def run(
             base=base,
             low_risk_max_impacted=low_risk_max_impacted,
             include_expensive=include_expensive,
+            use_impacted=use_impacted,
         )
+
+    if comment_file:
+        Path(comment_file).write_text(build_comment(report))
 
     if as_json:
         click.echo(json.dumps(asdict(report), indent=2))
         raise SystemExit(1 if report.failed else 0)
 
     click.echo()
-    click.echo(f"[ripple] run  history={db_path}")
+    click.echo(f"[ripple] run  history={db_path}  selection={report.selection_mode}")
+
+    if report.selection_mode == "no-impact":
+        click.echo("No changed file affects any test -- 0 tests ran.")
+        raise SystemExit(0)
+
+    if report.selection_mode == "full-unexplained-fallback" and report.analysis:
+        click.echo(
+            f"{len(report.analysis.unexplained_changes)} changed file(s) aren't explained "
+            "by static analysis -- ran the full suite instead of risking an under-selection:"
+        )
+        for f in report.analysis.unexplained_changes:
+            click.echo(f"  - {f}")
+        click.echo()
+
     click.echo(f"Ran {len(report.ran)} tests -- {len(report.passed)} passed, "
                f"{len(report.failed)} failed, {len(report.skipped)} skipped.")
+
+    if report.selection_mode == "impacted" and report.analysis and report.analysis.skipped_tests:
+        click.echo(f"\nSkipped as not impacted ({len(report.analysis.skipped_tests)}):")
+        for t in report.analysis.skipped_tests:
+            click.echo(f"  - {t}")
 
     if report.failed:
         click.echo(f"\nFailed ({len(report.failed)}):")
