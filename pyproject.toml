@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ripple-tia"
+version = "0.1.0"
+description = "LLM-augmented test impact analysis with flaky-aware CI scheduling"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+    { name = "Your Name" }
+]
+keywords = ["testing", "ci", "test-impact-analysis", "pytest", "llm"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "gitpython>=3.1",
+    "click>=8.1",
+]
+
+[project.optional-dependencies]
+semantic = ["anthropic>=0.40"]
+dev = ["pytest>=8.0", "pytest-cov"]
+
+[project.scripts]
+ripple = "ripple.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ripple"]
