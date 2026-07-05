@@ -1,8 +1,8 @@
 name: Ripple Test Impact Analysis
 
 # Skeleton workflow — wire this up once `ripple analyze` (Layer 1) is real.
-# Goal (Layer 4 in CLAUDE.md): run only impacted tests on PRs, then post a
-# comment explaining what ran, what was skipped, and why.
+# Goal (Layer 4): run only impacted tests on PRs, then post a comment
+# explaining what ran, what was skipped, and why.
 
 on:
   pull_request:
@@ -26,5 +26,5 @@ jobs:
       - name: Analyze impacted tests
         run: ripple analyze --base "${{ github.event.pull_request.base.ref }}"
         # TODO: capture output, run only the impacted tests with pytest,
-        # then post a PR comment summarizing what ran/skipped/flagged.
-        # See CLAUDE.md Layer 4 for the explainability requirements.
+        # then post a PR comment summarizing what ran/skipped/flagged,
+        # per the Layer 4 explainability requirements.

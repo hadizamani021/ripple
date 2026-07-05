@@ -27,6 +27,10 @@ def _run_git(repo_root: Path, args: list[str]) -> str:
     return result.stdout
 
 
+def get_head_sha(repo_root: Path) -> str:
+    return _run_git(repo_root, ["rev-parse", "HEAD"]).strip()
+
+
 def get_changed_files(repo_root: Path, base: str) -> list[str]:
     """Return repo-relative paths of everything changed vs `base`, deduped and sorted."""
     merge_base = _run_git(repo_root, ["merge-base", base, "HEAD"]).strip()
